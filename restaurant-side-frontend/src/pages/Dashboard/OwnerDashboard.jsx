@@ -86,12 +86,7 @@ const [resUser, resRestaurant] = await Promise.all([
             Dashboard – @{user.username}
           </h1>
 
-          <button
-            onClick={handleLogout}
-            className="px-4 py-2 bg-red-600 rounded-md hover:bg-red-700 text-white text-sm"
-          >
-            Sign Out
-          </button>
+           
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">

@@ -1,182 +1,235 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../../services/api";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
+
 import {
-  User, Mail, Phone, MapPin, Edit3, LogOut, Building2,
-  Award, Star, UtensilsCrossed
+  User,
+  Mail,
+  Phone,
+  MapPin,
+  Edit3,
+  LogOut,
+  Building2,
+  Award,
+  Star,
+  UtensilsCrossed,
 } from "lucide-react";
 
 export default function Profile() {
   const [user, setUser] = useState(null);
+  const [stats, setStats] = useState({ dishes: 0, rating: null });
   const navigate = useNavigate();
 
+  /* ---------------- LOAD PROFILE ---------------- */
   useEffect(() => {
-    (async () => {
+    const loadProfile = async () => {
       try {
         const { data } = await api.get("/auth/profile");
         setUser(data.user);
+        setStats(data.stats || { dishes: 0, rating: null });
       } catch {
-        toast.error("Session expired.");
+        toast.error("Session expired");
         navigate("/login");
       }
-    })();
-  }, []);
+    };
+    loadProfile();
+  }, [navigate]);
 
+  /* ---------------- LOGOUT ---------------- */
   const logout = async () => {
-    await api.post("/auth/logout");
-    localStorage.removeItem("token");
-    navigate("/login");
+    try {
+      await api.post("/auth/logout");
+      localStorage.removeItem("token");
+      navigate("/login");
+    } catch {
+      toast.error("Logout failed");
+    }
   };
 
-  if (!user)
+  /* ---------------- LOADING ---------------- */
+  if (!user) {
     return (
-      <div className="h-screen flex items-center justify-center text-white">
-        Loading...
+      <div className="min-h-screen flex items-center justify-center bg-[#090B10] text-gray-400">
+        Loading profile…
       </div>
     );
+  }
+
+  /* ---------------- INITIALS ---------------- */
+  const initials =
+    user.ownerName
+      ?.split(" ")
+      .filter(Boolean)
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase() || "R";
 
   return (
-    <div className="min-h-screen bg-[#090B10] text-white px-6 py-10">
-      <div className="max-w-4xl mx-auto space-y-10 animate-fadeInUp">
+    <div className="min-h-screen bg-[#090B10] px-4 py-10 text-white">
+      <div className="mx-auto max-w-5xl space-y-10">
 
-        {/* Header */}
-        <div className="flex items-center gap-6">
-          <ProfileImage user={user} />
+        {/* ================= PROFILE HEADER ================= */}
+        <section className="flex flex-col md:flex-row md:items-center gap-6">
 
-          <div>
-            <h1 className="text-4xl font-bold tracking-tight">{user.ownerName}</h1>
-            <p className="text-cyan-400 text-lg font-medium mt-1">
+          {/* Identity Badge */}
+          <div
+            className="w-28 h-28 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600
+            flex items-center justify-center text-4xl font-bold
+            shadow-[0_20px_40px_rgba(14,165,233,0.35)] ring-1 ring-white/10"
+          >
+            {initials}
+          </div>
+
+          <div className="flex-1 space-y-2">
+            <h1 className="text-4xl font-semibold tracking-tight">
+              {user.ownerName}
+            </h1>
+            <p className="text-cyan-400 text-lg font-medium">
               {user.restaurantName}
             </p>
 
-            <div className="flex gap-3 mt-3">
-              <Tag icon={<MapPin />} text={`${user.city}, ${user.state}`} />
-              <Tag icon={<Award />} text="Verified Owner" />
+            <div className="flex flex-wrap gap-3 pt-2">
+              {user.city && user.state && (
+                <Badge
+                  icon={<MapPin size={14} />}
+                  text={`${user.city}, ${user.state}`}
+                />
+              )}
+              <Badge icon={<Award size={14} />} text="Verified Restaurant" />
             </div>
           </div>
-        </div>
 
-        {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Stat icon={<UtensilsCrossed />} label="Dishes" value="47" />
-          <Stat icon={<Star />} label="Rating" value="4.8" />
-          <Stat icon={<Award />} label="Subscription" value="Pro" />
-          <Stat icon={<User />} label="Member" value="Since 2024" />
-        </div>
+          {/* ACTIONS */}
+          <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+            <ActionButton
+              label="Edit Profile"
+              icon={<Edit3 size={16} />}
+              onClick={() => navigate("/settings/edit")}
+              variant="primary"
+            />
+            <ActionButton
+              label="Logout"
+              icon={<LogOut size={16} />}
+              onClick={logout}
+              variant="danger"
+            />
+          </div>
+        </section>
 
-        {/* Info Card */}
-        <div className="glass-card p-8 space-y-6">
-          <Section title="Contact">
-            <Info icon={<Mail />} value={user.email} />
-            <Info icon={<Phone />} value={user.phone} />
-          </Section>
+        {/* ================= STATS ================= */}
+        <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <StatCard
+            icon={<UtensilsCrossed />}
+            label="Dishes"
+            value={stats.dishes}
+          />
 
-          <Section title="Business Details">
-            <Info icon={<Building2 />} value={user.restaurantName} />
-            <Info icon={<MapPin />} value={`${user.city}, ${user.state}`} />
-            {user.pincode && <Info value={`Pincode: ${user.pincode}`} />}
-          </Section>
+          <StatCard
+            icon={<Star />}
+            label="Rating"
+            value={stats.rating ?? "—"}
+          />
+
+          <StatCard icon={<Award />} label="Plan" value="Pro" />
+          <StatCard icon={<User />} label="Member Since" value="2025" />
+        </section>
+
+        {/* ================= DETAILS ================= */}
+        <section
+          className="rounded-2xl border border-white/10 bg-white/[0.04]
+          backdrop-blur-xl shadow-xl p-8 space-y-8"
+        >
+          <InfoSection title="Contact Information">
+            <InfoRow icon={<Mail />} value={user.email} />
+            <InfoRow icon={<Phone />} value={user.phone} />
+          </InfoSection>
+
+          <Divider />
+
+          <InfoSection title="Business Details">
+            <InfoRow icon={<Building2 />} value={user.restaurantName} />
+            <InfoRow icon={<MapPin />} value={`${user.city}, ${user.state}`} />
+            {user.pincode && (
+              <InfoRow value={`Pincode: ${user.pincode}`} />
+            )}
+          </InfoSection>
 
           {user.description && (
-            <Section title="About Restaurant">
-              <p className="text-gray-300 text-sm leading-relaxed">
-                {user.description}
-              </p>
-            </Section>
+            <>
+              <Divider />
+              <InfoSection title="About Restaurant">
+                <p className="text-gray-300 text-sm leading-relaxed max-w-3xl">
+                  {user.description}
+                </p>
+              </InfoSection>
+            </>
           )}
-        </div>
-
-        {/* Actions */}
-        <div className="flex gap-4">
-          <Button
-            text="Edit Profile"
-            icon={<Edit3 className="w-4 h-4" />}
-            onClick={() => navigate("/settings/edit")}
-
-            type="primary"
-          />
-          <Button
-            text="Logout"
-            icon={<LogOut className="w-4 h-4" />}
-            onClick={logout}
-            type="danger"
-          />
-        </div>
+        </section>
       </div>
     </div>
   );
 }
 
-/* small UI components below */
+/* ================= UI COMPONENTS ================= */
 
-function ProfileImage({ user }) {
-  if (user.photo)
-    return (
-      <img
-        src={`http://localhost:5001${user.photo}`}
-        className="w-28 h-28 rounded-full object-cover
-        shadow-[0_0_25px_rgba(14,165,233,0.25)] border border-[#0EA5E9]"
-      />
-    );
-
+function Badge({ icon, text }) {
   return (
-    <div className="w-28 h-28 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600
-    flex items-center justify-center text-4xl font-bold shadow-lg">
-      {user.ownerName?.[0]}
-    </div>
-  );
-}
-
-function Tag({ icon, text }) {
-  return (
-    <div className="flex items-center gap-1.5 text-xs px-3 py-1.5
-    bg-white/5 border border-white/10 rounded-full text-gray-300">
+    <span className="flex items-center gap-1.5 rounded-full
+    border border-white/10 bg-white/5 px-3 py-1.5
+    text-xs text-gray-300">
       <span className="text-cyan-400">{icon}</span>
       {text}
+    </span>
+  );
+}
+
+function StatCard({ icon, label, value }) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.04]
+    py-6 px-4 text-center shadow hover:bg-white/[0.06] transition">
+      <div className="flex justify-center text-cyan-400 mb-2">{icon}</div>
+      <p className="text-2xl font-semibold">{value}</p>
+      <p className="text-sm text-gray-400 mt-1">{label}</p>
     </div>
   );
 }
 
-function Stat({ icon, label, value }) {
+function InfoSection({ title, children }) {
   return (
-    <div className="glass-card text-center py-6">
-      <div className="flex justify-center mb-2 text-cyan-400">{icon}</div>
-      <p className="text-2xl font-bold">{value}</p>
-      <p className="text-gray-400 text-sm mt-1">{label}</p>
-    </div>
-  );
-}
-
-function Section({ title, children }) {
-  return (
-    <div className="space-y-2">
-      <h3 className="text-lg font-semibold">{title}</h3>
+    <div className="space-y-4">
+      <h3 className="text-lg font-medium">{title}</h3>
       <div className="space-y-3">{children}</div>
     </div>
   );
 }
 
-function Info({ icon, value }) {
+function InfoRow({ icon, value }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3 text-sm text-gray-300">
       {icon && <span className="text-cyan-400">{icon}</span>}
-      <p className="text-gray-300 text-sm font-medium">{value}</p>
+      <span>{value}</span>
     </div>
   );
 }
 
-function Button({ text, icon, onClick, type }) {
+function Divider() {
+  return <div className="h-px bg-white/10" />;
+}
+
+function ActionButton({ label, icon, onClick, variant }) {
   const base =
-    "flex items-center gap-2 px-6 py-3 rounded-xl font-medium text-sm transition-all duration-300 hover:-translate-y-0.5";
-  const types = {
+    "inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium transition hover:-translate-y-0.5";
+
+  const styles = {
     primary: "bg-cyan-600 hover:bg-cyan-700 shadow shadow-cyan-500/30",
     danger: "bg-red-600 hover:bg-red-700 shadow shadow-red-500/30",
   };
 
   return (
-    <button onClick={onClick} className={`${base} ${types[type]}`}>
-      {icon} {text}
+    <button onClick={onClick} className={`${base} ${styles[variant]}`}>
+      {icon}
+      {label}
     </button>
   );
 }

@@ -4,6 +4,9 @@ const catchAsyncError = require("../middlewares/catchAsyncError.js")
 const Owner = require("../models/Owner.model.js");
 const sendEmail = require("../utils/sendEmail.js");
 const sendToken = require("../utils/sendToken.js");
+const Dish = require("../models/Dish.js");
+const Review = require("../models/reviews.js");
+
 
 // Normalize email
 const normalizeEmail = (email = "") => email.toString().trim().toLowerCase();
@@ -143,12 +146,44 @@ const logout = catchAsyncError(async (req, res, next) => {
 
 
 // ==================== PROFILE ====================
+// ==================== PROFILE ====================
 const getProfile = catchAsyncError(async (req, res, next) => {
+  // 1️⃣ Fetch logged-in owner
   const user = await Owner.findOne({ username: req.user.username });
   if (!user) return next(new ErrorHandler("User not found.", 404));
 
-  res.status(200).json({ success: true, user });
+  // 2️⃣ Dynamic dish count
+  const dishCount = await Dish.countDocuments({
+    username: user.username,
+  });
+
+  // 3️⃣ Average review rating (ONLY rating)
+  const ratingAgg = await Review.aggregate([
+    { $match: { username: user.username } },
+    {
+      $group: {
+        _id: "$username",
+        avgRating: { $avg: "$rating" },
+      },
+    },
+  ]);
+
+  const avgRating =
+    ratingAgg.length > 0
+      ? Number(ratingAgg[0].avgRating.toFixed(1))
+      : null;
+
+  // 4️⃣ Response
+  res.status(200).json({
+    success: true,
+    user,
+    stats: {
+      dishes: dishCount,
+      rating: avgRating, // ⭐ dynamic review rating
+    },
+  });
 });
+
 
 
 // ==================== UPDATE PROFILE ====================
