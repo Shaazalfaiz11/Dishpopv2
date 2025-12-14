@@ -17,12 +17,15 @@ const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
 const cookieParser = require("cookie-parser");
+const orderEventsBridge = require("./config/orderEventsBridge.js");
+
+
 const http = require("http");
 const { Server } = require("socket.io");
 
 // ROUTES
 const authRoutes = require("./routes/auth.routes.js");
-const menuRoutes = require("./routes/menuRoutes.js");      // <--- CORRECT FILE NAME
+const menuRoutes = require("./routes/menuRoutes.js");
 const dishRoutes = require("./routes/dishRoutes.js");
 const orderRoutes = require("./routes/orderRoutes.js");
 const restaurantRoutes = require("./routes/restaurant.routes.js");
@@ -56,9 +59,11 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-// Debug request logger
+// ======================
+// REQUEST LOGGER (SAFE FOR PROD)
+// ======================
 app.use((req, res, next) => {
-  console.log(`[${req.method}] ${req.url}`);
+  console.log(`[${req.method}] ${req.originalUrl}`);
   next();
 });
 
@@ -66,12 +71,17 @@ app.use((req, res, next) => {
 // MONGO CONNECTION
 // ======================
 mongoose
-  .connect(process.env.MONGO_URL)
-  .then(() => console.log("MongoDB Connected"))
-  .catch((err) => console.error("Mongo Connection Error:", err));
+  .connect(process.env.MONGO_URL, {
+    autoIndex: true,
+  })
+  .then(() => console.log("✅ MongoDB Connected"))
+  .catch((err) => {
+    console.error("❌ Mongo Connection Error:", err);
+    process.exit(1);
+  });
 
 // ======================
-// SOCKET.IO SETUP
+// HTTP + SOCKET.IO
 // ======================
 const server = http.createServer(app);
 
@@ -80,42 +90,46 @@ const io = new Server(server, {
     origin: ["http://localhost:5173", "http://localhost:5174"],
     credentials: true,
   },
+  transports: ["websocket"], // 🔥 fast & stable
 });
 
-app.set("io", io);
+// 🔥 MAKE SOCKET AVAILABLE EVERYWHERE
+app.use((req, res, next) => {
+  req.io = io;
+  next();
+});
+
+// INIT SOCKET HANDLER
 socketHandler(io);
+orderEventsBridge(io);
+
 
 // ======================
 // ROUTES
 // ======================
 
-// AUTH (public)
+// AUTH
 app.use("/api/auth", authRoutes);
 
-// RESTAURANT ROUTES
+// RESTAURANT PROFILE / DASHBOARD
 app.use("/api/v1/restaurant", restaurantRoutes);
 
-// MENU ROUTES  
-// Example URLs created:
-// GET    /api/v1/restaurants/:username/menu
-// POST   /api/v1/restaurants/:username/menu
-// DELETE /api/v1/restaurants/:username/menu/:id
+// MENU
 app.use("/api/v1", menuRoutes);
 
-// DISH ROUTES  
-// GET    /api/v1/restaurants/:username/dishes/:dishId
-// PATCH  /api/v1/restaurants/:username/dishes/:dishId
-// DELETE /api/v1/restaurants/:username/dishes/:dishId
+// DISH
 app.use("/api/v1", dishRoutes);
 
-// ORDER ROUTES
+// ORDER MANAGEMENT (CUSTOMERS COLLECTION)
 app.use("/api/v1", orderRoutes);
 
-// Health Check
+// ======================
+// HEALTH CHECK
+// ======================
 app.get("/", (req, res) => {
   res.json({
     success: true,
-    message: "Backend running successfully!",
+    message: "Backend running successfully",
   });
 });
 
@@ -139,6 +153,6 @@ app.use(errorMiddleware);
 // ======================
 const PORT = process.env.PORT || 5001;
 
-server.listen(PORT, () =>
-  console.log(`🚀 Server running on port ${PORT}`)
-);
+server.listen(PORT, () => {
+  console.log(`🚀 Server running on port ${PORT}`);
+});

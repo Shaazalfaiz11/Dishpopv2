@@ -1,56 +1,74 @@
 const Customer = require("../models/customers");
+const redis = require("../config/redis");
 
-
-
-
-// RESTAURANT SIDE: Get all orders
+// ============================
+// GET RESTAURANT ORDERS (REDIS CACHED)
+// ============================
 exports.getRestaurantOrders = async (req, res) => {
   try {
     const { username } = req.params;
-    const { status } = req.query;
 
-    const filter = { restaurantId: username };
-    if (status && status !== "all") filter.status = status;
+    // 🔐 Security check
+    if (req.user.username !== username) {
+      return res.status(403).json({ message: "Unauthorized" });
+    }
 
-    const orders = await Customer.find(filter)
+    const cacheKey = `orders:${username}`;
+
+    // 1️⃣ Try Redis first (FASTEST)
+    const cachedOrders = await redis.get(cacheKey);
+    if (cachedOrders) {
+      return res.json(JSON.parse(cachedOrders));
+    }
+
+    // 2️⃣ Fetch from MongoDB
+    const orders = await Customer.find({ username })
       .sort({ createdAt: -1 })
+      .limit(100)
       .lean();
 
-    res.json({ orders });
+    // 3️⃣ Store in Redis (TTL = 10 seconds)
+    await redis.set(cacheKey, JSON.stringify(orders), "EX", 10);
+
+    res.json(orders);
   } catch (err) {
-    console.error("getRestaurantOrders error:", err);
-    res.status(500).json({ msg: "Server error", error: err.message });
+    console.error("GET ORDERS ERROR:", err);
+    res.status(500).json({ message: "Failed to load orders" });
   }
 };
 
-
-// RESTAURANT SIDE: Update order status
+// ============================
+// UPDATE ORDER STATUS (REDIS INVALIDATION)
+// ============================
 exports.updateOrderStatus = async (req, res) => {
   try {
     const { username, orderId } = req.params;
     const { status } = req.body;
 
-    const validStatuses = ["pending", "preparing", "ready", "completed"];
-    if (!validStatuses.includes(status)) {
-      return res.status(400).json({ msg: "Invalid status" });
+    // 🔐 Security check
+    if (req.user.username !== username) {
+      return res.status(403).json({ message: "Unauthorized" });
     }
 
-    const order = await Customer.findOne({
-      _id: orderId,
-      restaurantId: username,
-    });
+    const order = await Customer.findOneAndUpdate(
+      { _id: orderId, username },
+      { status },
+      { new: true }
+    );
 
-    if (!order) return res.status(404).json({ msg: "Order not found" });
+    if (!order) {
+      return res.status(404).json({ message: "Order not found" });
+    }
 
-    order.status = status;
-    await order.save({ validateBeforeSave: false });
+    // 🧹 Clear Redis cache
+    await redis.del(`orders:${username}`);
 
-    const io = req.app.get("io");
-    io.to(String(username)).emit("orderStatusUpdated", order);
+    // 🔴 Live socket update
+    req.io.to(username).emit("order-updated", order);
 
-    res.json({ msg: "Status updated", order });
+    res.json(order);
   } catch (err) {
-    console.error("updateOrderStatus error:", err);
-    res.status(500).json({ msg: "Server error", error: err.message });
+    console.error("UPDATE ORDER ERROR:", err);
+    res.status(500).json({ message: "Update failed" });
   }
 };

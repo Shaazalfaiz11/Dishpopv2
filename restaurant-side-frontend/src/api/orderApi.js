@@ -1,25 +1,10 @@
-import axios from "axios";
+import axiosClient from "./axiosClient";
 
-const API = "http://localhost:5001/api/v1";
+export const fetchOrders = (username) =>
+  axiosClient.get(`/restaurants/${username}/orders`);
 
-/* ============================
-   GET ALL ORDERS (Restaurant Side)
-   /restaurants/:username/orders
-=============================== */
-export const getRestaurantOrders = async (username) => {
-  return axios.get(`${API}/restaurants/${username}/orders`, {
-    withCredentials: true
-  });
-};
-
-/* ============================
-   UPDATE ORDER STATUS
-   /restaurants/:username/orders/:orderId
-=============================== */
-export const updateOrderStatus = async (username, orderId, status) => {
-  return axios.patch(
-    `${API}/restaurants/${username}/orders/${orderId}`,
-    { status },
-    { withCredentials: true }
+export const updateOrderStatus = (username, orderId, status) =>
+  axiosClient.patch(
+    `/restaurants/${username}/orders/${orderId}/status`,
+    { status }
   );
-};

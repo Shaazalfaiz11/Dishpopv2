@@ -1,23 +1,21 @@
 const express = require("express");
 const router = express.Router();
 const isAuthenticated = require("../middlewares/isAuthenticated");
-
 const {
-  createOrder,
   getRestaurantOrders,
   updateOrderStatus,
 } = require("../controllers/orderController");
 
-// USER SIDE — Create Order
+// GET ORDERS
+router.get(
+  "/restaurants/:username/orders",
+  isAuthenticated,
+  getRestaurantOrders
+);
 
-// RESTAURANT SIDE — Get Orders
-// GET /api/v1/restaurants/:username/orders
-router.get("/restaurants/:username/orders", isAuthenticated, getRestaurantOrders);
-
-// RESTAURANT SIDE — Update Order Status
-// PATCH /api/v1/restaurants/:username/orders/:orderId
+// UPDATE STATUS
 router.patch(
-  "/restaurants/:username/orders/:orderId",
+  "/restaurants/:username/orders/:orderId/status",
   isAuthenticated,
   updateOrderStatus
 );

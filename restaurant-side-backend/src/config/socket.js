@@ -1,25 +1,14 @@
 // src/config/socket.js
-const initSocket = (io) => {
+module.exports = function socketHandler(io) {
   io.on("connection", (socket) => {
     console.log("Client connected:", socket.id);
 
-    /**
-     * Restaurant dashboard joins room with restaurantId
-     * e.g. socket.emit("joinRestaurant", { restaurantId: "..." })
-     */
-    socket.on("joinRestaurant", ({ restaurantId }) => {
-      if (!restaurantId) return;
-      socket.join(String(restaurantId));
-      console.log(`Socket ${socket.id} joined restaurant room: ${restaurantId}`);
-    });
+    // ✅ Restaurant dashboard joins using username
+    socket.on("join-restaurant", (username) => {
+      if (!username) return;
 
-    /**
-     * User app joins room with userId
-     */
-    socket.on("joinUser", ({ userId }) => {
-      if (!userId) return;
-      socket.join(String(userId));
-      console.log(`Socket ${socket.id} joined user room: ${userId}`);
+      socket.join(username);
+      console.log(`🍽️ Socket ${socket.id} joined restaurant room: ${username}`);
     });
 
     socket.on("disconnect", () => {
@@ -27,5 +16,3 @@ const initSocket = (io) => {
     });
   });
 };
-
-module.exports = initSocket;

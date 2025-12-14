@@ -1,40 +1,15 @@
 const mongoose = require("mongoose");
 
-const CustomerSchema = new mongoose.Schema(
+const customerSchema = new mongoose.Schema(
   {
-    restaurantId: {
-      type: String,
-      required: true,
-      index: true,
-    },
-
-    tableNumber: {
-      type: Number,
-      default: null,
-    },
-
-    customerName: {
-      type: String,
-      trim: true,
-    },
-
-    phoneNumber: {
-      type: String,
-      trim: true,
-    },
-
-    description: {
-      type: String,
-      trim: true,
-    },
+    username: { type: String, index: true },
+    tableNumber: Number,
+    customerName: String,
+    phoneNumber: String,
 
     items: [
       {
-        itemId: {
-          type: mongoose.Types.ObjectId,
-          required: true,
-          ref: "Dish", // optional
-        },
+        itemId: mongoose.Schema.Types.ObjectId,
         name: String,
         qty: Number,
         price: Number,
@@ -44,7 +19,7 @@ const CustomerSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["pending", "preparing", "ready", "completed"],
+      enum: ["pending", "accepted", "preparing", "ready", "served", "cancelled"],
       default: "pending",
       index: true,
     },
@@ -52,8 +27,4 @@ const CustomerSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Indexes for speed
-CustomerSchema.index({ restaurantId: 1, createdAt: -1 });
-CustomerSchema.index({ restaurantId: 1, status: 1 });
-
-module.exports = mongoose.model("Customer", CustomerSchema, "customers");
+module.exports = mongoose.model("Customer", customerSchema);

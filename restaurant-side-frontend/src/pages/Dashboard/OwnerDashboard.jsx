@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { toast } from "react-hot-toast";
+
+import Sidebar from "../../components/Sidebar";
 import ARViewStatistics from "./ArViewStatistics";
 import FeedbackSummary from "./FeedbackSummary";
 import ModelInsights from "./ModelsInsights";
-import Sidebar from "../../components/Sidebar";
-import TableOrdersOverview from "./TableOrderOverview";
+import LiveOrdersPanel from "../../components/orders/LiveOrderPanel";
+
 import { api } from "../../services/api";
-import { toast } from "react-hot-toast";
-import { useNavigate, useParams } from "react-router-dom";
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -16,26 +18,24 @@ export default function Dashboard() {
   const [restaurant, setRestaurant] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  /* ===============================
+     LOAD DASHBOARD DATA
+  =============================== */
   useEffect(() => {
     async function loadData() {
       try {
-        // FIXED API PATHS ACCORDING TO BACKEND
-        
-const [resUser, resRestaurant] = await Promise.all([
-  api.get("/auth/profile", { withCredentials: true }),
-  api.get(`/v1/restaurant/${username}`, { withCredentials: true }),
-]);
-
-
+        const [resUser, resRestaurant] = await Promise.all([
+          api.get("/auth/profile", { withCredentials: true }),
+          api.get(`/v1/restaurant/${username}`, { withCredentials: true }),
+        ]);
 
         setUser(resUser.data.user);
         setRestaurant(resRestaurant.data);
 
         localStorage.setItem("uname", resUser.data.user.username);
         localStorage.setItem("rid", resRestaurant.data._id);
-
       } catch (err) {
-        const msg = err.response?.data?.message || "Failed to load data";
+        const msg = err.response?.data?.message || "Failed to load dashboard";
         toast.error(msg);
 
         if (err.response?.status === 404) {
@@ -48,18 +48,25 @@ const [resUser, resRestaurant] = await Promise.all([
 
     loadData();
   }, [username, navigate]);
+ console.log("Dashboard room:", username);
 
+  /* ===============================
+     LOGOUT
+  =============================== */
   const handleLogout = async () => {
     try {
       await api.get("/auth/logout", { withCredentials: true });
       localStorage.clear();
-      toast.success("Logged out successfully!");
+      toast.success("Logged out successfully");
       navigate("/login", { replace: true });
-    } catch (err) {
+    } catch {
       toast.error("Logout failed");
     }
   };
 
+  /* ===============================
+     LOADING / ERROR STATES
+  =============================== */
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0c0f14] text-white">
@@ -71,38 +78,45 @@ const [resUser, resRestaurant] = await Promise.all([
   if (!user || !restaurant) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0c0f14] text-white">
-        <p>Error loading dashboard.</p>
+        <p>Error loading dashboard</p>
       </div>
     );
   }
 
+  /* ===============================
+     UI
+  =============================== */
   return (
     <div className="min-h-screen bg-[#0c0f14] text-white flex relative">
-      <Sidebar user={user} />
-      <div className="flex-1 p-4 lg:p-6 overflow-y-auto">
+      <Sidebar user={user} onLogout={handleLogout} />
 
+      <div className="flex-1 p-4 lg:p-6 overflow-y-auto">
+        {/* HEADER */}
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-lg lg:text-2xl font-bold">
             Dashboard – @{user.username}
           </h1>
-
-           
         </div>
 
+        {/* TOP STATS */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
           <div className="lg:col-span-2">
-            <ARViewStatistics restaurantId={restaurant._id} />
+            <ARViewStatistics restaurantId={username} />
           </div>
+
           <div className="lg:col-span-1">
             <ModelInsights restaurantId={restaurant._id} />
           </div>
         </div>
 
+        {/* LIVE ORDERS + FEEDBACK */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-6">
-          <TableOrdersOverview restaurantId={restaurant._id} />
+         { (
+  <LiveOrdersPanel username={username} />
+)}
+
           <FeedbackSummary restaurantId={restaurant._id} />
         </div>
-
       </div>
     </div>
   );

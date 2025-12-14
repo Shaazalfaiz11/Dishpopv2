@@ -30,7 +30,7 @@ export default function ARViewStatistics({ restaurantId }) {
   const fetchWeeklyStats = async () => {
     if (!restaurantId) return;
     try {
-      const res = await axios.get(`http://localhost:3000/api/ar/stats/${restaurantId}`);
+      const res = await axios.get(`https://dishpop-user-side-backend.onrender.com/api/ar/stats/${restaurantId}`);
       const data = res.data.stats || [];
 
       const last7Days = getLast7Days();
