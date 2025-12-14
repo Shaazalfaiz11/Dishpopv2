@@ -256,36 +256,45 @@ const sendForgotOTP = catchAsyncError(async (req, res, next) => {
 
 
 // ==================== VERIFY FORGOT OTP ====================
+// ==================== VERIFY FORGOT OTP ====================
 const verifyForgotOTP = catchAsyncError(async (req, res, next) => {
   let { email, otp } = req.body;
-  email = normalizeEmail(email);
 
-  if (!email?.trim() || !otp?.trim())
+  email = normalizeEmail(email);
+  otp = String(otp);
+
+  if (!email || !otp)
     return next(new ErrorHandler("Email and OTP required.", 400));
 
-  // MUST select fields
-  const user = await Owner.findOne({ email })
-    .select("+resetOTP +resetOTPExpire");
+  const user = await Owner.findOne({ email }).select(
+    "+resetOTP +resetOTPExpire"
+  );
 
   if (!user)
     return next(new ErrorHandler("User not found.", 404));
 
-  if (!user.resetOTP || user.resetOTP.toString() !== otp.toString())
+  if (!user.resetOTP || String(user.resetOTP) !== otp)
     return next(new ErrorHandler("Invalid OTP.", 400));
 
   if (Date.now() > new Date(user.resetOTPExpire).getTime())
     return next(new ErrorHandler("OTP expired.", 400));
 
-  return res.status(200).json({ success: true, message: "OTP verified." });
+  return res.status(200).json({
+    success: true,
+    message: "OTP verified successfully.",
+  });
 });
 
 
 // ==================== RESET PASSWORD ====================
 const resetPassword = catchAsyncError(async (req, res, next) => {
   let { email, otp, password, confirmPassword } = req.body;
-  email = normalizeEmail(email);
 
-  if (!email?.trim() || !otp?.trim() || !password?.trim() || !confirmPassword?.trim())
+  email = normalizeEmail(email);
+  
+  otp = String(otp); // ✅ FIX
+
+  if (!email || !otp || !password || !confirmPassword)
     return next(new ErrorHandler("All fields required.", 400));
 
   if (password !== confirmPassword)
@@ -295,35 +304,38 @@ const resetPassword = catchAsyncError(async (req, res, next) => {
   if (!passwordRegex.test(password))
     return next(
       new ErrorHandler(
-        "Password must contain upper, lower and number and be 8+ chars.",
+        "Password must contain uppercase, lowercase, number and be 8+ chars.",
         400
       )
     );
 
-  // MUST select the OTP + password
   const user = await Owner.findOne({ email })
     .select("+resetOTP +resetOTPExpire +password");
 
   if (!user)
     return next(new ErrorHandler("User not found.", 404));
 
-  if (!user.resetOTP || user.resetOTP.toString() !== otp.toString())
+  if (!user.resetOTP || String(user.resetOTP) !== otp)
     return next(new ErrorHandler("Invalid OTP.", 400));
 
   if (Date.now() > new Date(user.resetOTPExpire).getTime())
     return next(new ErrorHandler("OTP expired.", 400));
 
-  // Set new password (hashed via model middleware)
+  // Update password
   user.password = password;
 
-  // Clear OTP
+  // Clear OTP after success
   user.resetOTP = undefined;
   user.resetOTPExpire = undefined;
 
   await user.save();
 
-  // Login immediately after reset
-  return sendToken(user, 200, "Password reset successfully. Logged in.", res);
+  return sendToken(
+    user,
+    200,
+    "Password reset successfully. Logged in.",
+    res
+  );
 });
 
 
